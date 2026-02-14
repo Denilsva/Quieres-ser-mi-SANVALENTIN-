@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Para Hiro Valera Guzmán</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Great+Vibes&family=Montserrat:wght@300;500&display=swap" rel="stylesheet">
+    <style>
+        /* --- RESET & BASE --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #2b0a12 0%, #000000 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Montserrat', sans-serif;
+            perspective: 1500px; /* Profundidad 3D */
+        }
+
+        /* --- FONDO DE PARTÍCULAS (CANVAS) --- */
+        #particle-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* --- EL ESCENARIO 3D --- */
+        .container {
+            position: relative;
+            z-index: 10;
+            width: 350px;
+            height: 400px; /* Espacio para que la carta suba */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- EL SOBRE (ENVELOPE) --- */
+        .envelope-wrapper {
+            width: 320px;
+            height: 220px;
+            position: absolute;
+            bottom: 50px;
+            transition: transform 0.6s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        
+        /* Cuando se abre, baja un poco para dar espacio */
+        .envelope-wrapper.open {
+            transform: translateY(100px);
+        }
+
+        .envelope {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: #a3182b; /* Rojo Premium */
+            box-shadow: 0 20px 45px rgba(0,0,0,0.5);
+            border-radius: 5px;
+        }
+
+        /* Interior del sobre (oscuro) */
+        .envelope::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #610d19;
+            z-index: 5;
+        }
+
+        /* Solapas laterales e inferior (Bolsillo) */
+        .pocket {
+            position: absolute;
+            bottom: 0; left: 0; width: 100%; height: 100%;
+            z-index: 20;
+            pointer-events: none;
+        }
+        
+        .pocket::after { /* Triángulo abajo */
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0; width: 0; height: 0;
+            border-width: 0 160px 120px 160px;
+            border-style: solid;
+            border-color: transparent transparent #bd2036 transparent;
+            filter: drop-shadow(0 -5px 5px rgba(0,0,0,0.1));
+        }
+
+        .pocket-sides { /* Lados */
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 15;
+            pointer-events: none;
+        }
+        
+        .pocket-sides::before { /* Izquierda */
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 0; height: 0;
+            border-width: 110px 0 110px 160px;
+            border-style: solid;
+            border-color: transparent transparent transparent #941324;
+        }
+        
+        .pocket-sides::after { /* Derecha */
+            content: '';
+            position: absolute;
+            top: 0; right: 0; width: 0; height: 0;
+            border-width: 110px 160px 110px 0;
+            border-style: solid;
+            border-color: transparent #941324 transparent transparent;
+        }
+
+        /* La Solapa Superior (Flap) que se abre */
+        .flap {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 30; /* Encima de todo al inicio */
+            transform-origin: top;
+            transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+
+        .flap-triangle {
+            width: 0; height: 0;
+            border-width: 130px 160px 0 160px;
+            border-style: solid;
+            border-color: #d1263e transparent transparent transparent;
+            position: absolute;
+            top: 0; left: 0;
+        }
+
+        /* --- EL SELLO DE CORAZÓN --- */
+        .seal {
+            position: absolute;
+            top: 90px;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70px;
+            height: 70px;
+            background: radial-gradient(circle at 30% 30%, #ffd700, #b8860b);
+            border-radius: 50%;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            z-index: 40;
+            transition: transform 0.3s;
+            animation: heartbeat 1.5s infinite;
+        }
+        
+        .seal span {
+            font-size: 35px;
+            color: #8b0000;
+            text-shadow: 1px 1px 2px rgba(255,255,255,0.3);
+        }
+
+        .seal:hover { transform: translate(-50%, -50%) scale(1.1); }
+
+        /* --- LA CARTA --- */
+        .letter {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 290px;
+            height: 180px; /* Altura inicial comprimida */
+            background: #fffdf7; /* Color papiro */
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23d4c5b0' fill-opacity='0.1'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm48 25c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm-43-7c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm63 31c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM34 90c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm56-76c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM12 86c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm28-65c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm23-11c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-6 60c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm29 22c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zM32 63c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm57-13c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-9-21c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM60 91c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM35 41c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM12 60c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2z' /%3E%3C/g%3E%3C/svg%3E");
+            z-index: 10;
+            border-radius: 4px;
+            transition: all 1s ease-in-out;
+            padding: 20px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            opacity: 0; /* Invisible al inicio */
+        }
+
+        .letter-content {
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            opacity: 0; /* Texto invisible hasta la animación */
+            overflow-y: auto; /* Scroll si es necesario */
+        }
+
+        /* Estilos de Texto dentro de la carta */
+        h1 {
+            font-family: 'Great Vibes', cursive;
+            color: #bd2036;
+            font-size: 28px;
+            margin-bottom: 15px;
+            line-height: 1.2;
+        }
+
+        p {
+            font-size: 14px;
+            color: #4a4a4a;
+            line-height: 1.6;
+            margin-bottom: 15px;
+            font-weight: 500;
+        }
+        
+        .signature {
+            font-family: 'Great Vibes', cursive;
+            font-size: 24px;
+            color: #bd2036;
+            margin-top: 10px;
+        }
+
+        .highlight {
+            color: #d1263e;
+            font-weight: 700;
+        }
+
+        /* --- CLASES DE ESTADO (ANIMACIONES ACTIVAS) --- */
+        
+        /* 1. Rotar la solapa */
+        .envelope-wrapper.open .flap {
+            transform: rotateX(180deg);
+            z-index: 1; 
+        }
+
+        /* 2. Ocultar el sello */
+        .envelope-wrapper.open .seal {
+            transform: translate(-50%, -50%) scale(0);
+            opacity: 0;
+            transition: 0.3s;
+        }
+
+        /* 3. Sacar la carta */
+        .envelope-wrapper.open .letter {
+            opacity: 1;
+            transform: translateX(-50%) translateY(-250px); /* Sube mucho */
+            height: 450px; /* Se hace larga */
+            width: 330px; /* Se hace un poco mas ancha */
+            z-index: 50;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            transition-delay: 0.5s; /* Espera que abra el sobre */
+        }
+
+        /* 4. Mostrar el texto de la carta con delay */
+        .envelope-wrapper.open .letter-content {
+            opacity: 1;
+            transition: opacity 1s ease 1.5s;
+        }
+
+        /* Animación del texto interior (párrafo por párrafo) */
+        .anim-text {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.8s ease;
+        }
+        
+        .envelope-wrapper.open .anim-text:nth-child(1) { transition-delay: 1.6s; opacity: 1; transform: translateY(0); }
+        .envelope-wrapper.open .anim-text:nth-child(2) { transition-delay: 2.2s; opacity: 1; transform: translateY(0); }
+        .envelope-wrapper.open .anim-text:nth-child(3) { transition-delay: 3.0s; opacity: 1; transform: translateY(0); }
+        .envelope-wrapper.open .anim-text:nth-child(4) { transition-delay: 3.8s; opacity: 1; transform: translateY(0); }
+        .envelope-wrapper.open .anim-text:nth-child(5) { transition-delay: 4.5s; opacity: 1; transform: translateY(0); }
+
+        /* KEYFRAMES */
+        @keyframes heartbeat {
+            0% { transform: translate(-50%, -50%) scale(1); }
+            15% { transform: translate(-50%, -50%) scale(1.15); }
+            30% { transform: translate(-50%, -50%) scale(1); }
+            45% { transform: translate(-50%, -50%) scale(1.15); }
+            60% { transform: translate(-50%, -50%) scale(1); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+
+        /* Player invisible */
+        #youtube-player { display: none; }
+        
+        .music-control {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: rgba(255,255,255,0.5);
+            font-size: 10px;
+            z-index: 100;
+        }
+
+    </style>
+</head>
+<body>
+
+    <canvas id="particle-canvas"></canvas>
+
+    <div class="container">
+        <div class="envelope-wrapper" id="envelope">
+            
+            <div class="envelope">
+                
+                <div class="letter">
+                    <div class="letter-content">
+                        <h1 class="anim-text">Feliz Aniversario & San Valentín</h1>
+                        
+                        <p class="anim-text">
+                            Mi amado <span class="highlight">Junior Hiro Valera Guzmán</span>,
+                        </p>
+
+                        <p class="anim-text">
+                            Gracias por darme todo. Por acercarme más a Dios. Estoy inmensamente orgullosa de ti porque eres un gran hombre: trabajador, responsable y sigues el camino de nuestro Señor.
+                        </p>
+
+                        <p class="anim-text">
+                            Desde que llegaste a mí, la palabra <span class="highlight">AMOR</span> tomó su verdadero significado.
+                        </p>
+                        
+                        <p class="anim-text" style="margin-top: 30px; font-size: 18px; color: #bd2036;">
+                            ¿Quieres ser mi Valentín? ❤️<br>
+                            <span class="signature">Tu amor eterno</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pocket"></div>
+            <div class="pocket-sides"></div>
+
+            <div class="flap">
+                <div class="flap-triangle"></div>
+                <div class="seal" id="open-btn">
+                    <span>🤍</span>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+
+    <div id="player"></div>
+
+    <script>
+        /* --- 1. LÓGICA DE LA CARTA Y AUDIO --- */
+        var tag = document.createElement('script');
+        tag.src = "https://www.youtube.com/iframe_api";
+        var firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+        var player;
+        var isOpened = false;
+
+        function onYouTubeIframeAPIReady() {
+            player = new YT.Player('player', {
+                height: '0',
+                width: '0',
+                videoId: 'gwyjDa3eZig', 
+                playerVars: {
+                    'playsinline': 1, // Crucial para móviles
+                    'controls': 0,
+                    'loop': 1,
+                    'playlist': 'gwyjDa3eZig'
+                }
+            });
+        }
+
+        document.getElementById('open-btn').addEventListener('click', function() {
+            if(!isOpened) {
+                // 1. Reproducir música inmediatamente (interacción directa)
+                if(player && player.playVideo) {
+                    player.unMute();
+                    player.setVolume(100);
+                    player.playVideo();
+                }
+                
+                // 2. Ejecutar animaciones
+                document.getElementById('envelope').classList.add('open');
+                
+                // 3. Aumentar intensidad de partículas
+                speedUpParticles();
+                
+                isOpened = true;
+            }
+        });
+
+        /* --- 2. SISTEMA DE PARTÍCULAS PROFESIONAL --- */
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let particles = [];
+        let particleSpeed = 1; // Velocidad normal
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 5 + 1; // Tamaño variado
+                this.speedX = Math.random() * 1 - 0.5;
+                this.speedY = Math.random() * -1 - 0.5; // Suben hacia arriba
+                this.color = `rgba(255, ${Math.random() * 100}, ${Math.random() * 100}, ${Math.random() * 0.5 + 0.2})`;
+                this.shape = Math.random() > 0.5 ? 'heart' : 'circle';
+            }
+
+            update() {
+                this.y += this.speedY * particleSpeed;
+                this.x += this.speedX * particleSpeed;
+                if (this.size > 0.2) this.size -= 0.01; // Desvanecerse lentamente
+                
+                // Reiniciar si sale de pantalla o es muy pequeño
+                if (this.y < 0 || this.size <= 0.2) {
+                    this.x = Math.random() * canvas.width;
+                    this.y = canvas.height;
+                    this.size = Math.random() * 5 + 2;
+                    this.speedY = Math.random() * -1 - 0.5;
+                }
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                if (this.shape === 'heart') {
+                    // Dibujar corazón simplificado
+                    let x = this.x;
+                    let y = this.y;
+                    let s = this.size;
+                    ctx.moveTo(x, y);
+                    ctx.bezierCurveTo(x - s/2, y - s/2, x - s, y + s/3, x, y + s);
+                    ctx.bezierCurveTo(x + s, y + s/3, x + s/2, y - s/2, x, y);
+                } else {
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                }
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            for (let i = 0; i < 100; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+            }
+            requestAnimationFrame(animateParticles);
+        }
+
+        function speedUpParticles() {
+            particleSpeed = 3; // Acelerar cuando se abre la carta
+            // Añadir más partículas de golpe para efecto explosión
+            for (let i = 0; i < 50; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        initParticles();
+        animateParticles();
+
+        window.addEventListener('resize', function() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+    </script>
+</body>
+</html>
